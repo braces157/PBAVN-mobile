@@ -25,6 +25,8 @@ export type Side = Player & {
   won?: boolean;
   average?: number | null;
   highRun?: number | null;
+  innings?: number | null;
+  run?: number | null;
 };
 
 export type Scorecard = {
@@ -54,6 +56,8 @@ const pbaMatch = z.object({
     ...identity,
     photo: z.string().nullish(),
     highRun: z.number().nullish(),
+    innings: z.number().nullish(),
+    currentRun: z.number().nullish(),
     average: z.number().nullish(),
     points: z.number().nullable(),
     setsWon: z.number(),
@@ -80,6 +84,8 @@ export const pba = z.object({ reachable: online, matches: z.array(pbaMatch) })
         nation: side.nation,
         photo: side.photo,
         highRun: side.highRun,
+        innings: side.innings,
+        run: side.currentRun,
         average: side.average,
         name: side.name,
         points: side.points,
@@ -99,6 +105,7 @@ const umbTable = z.object({
     name, score: z.number(), isCurrent: z.boolean(), playerNo: z.number().nullish(),
     nationality: z.string().nullish(), photoUrl: z.string().nullish(),
     highRun: z.number().nullish(), average: z.number().nullish(),
+    currentRun: z.number().nullish(),
   })),
 });
 
@@ -122,6 +129,7 @@ export const umb = z.object({ reachable: online, tables: z.array(umbTable) })
           photo: player.photoUrl,
           average: player.average,
           highRun: player.highRun,
+          run: player.currentRun,
           name: player.name,
           points: player.score,
           active: player.isCurrent,
@@ -173,6 +181,7 @@ const tournamentMatch = z.object({
     playerNo: z.number(), nameEn: z.string(), nameKo: z.string().optional(), nick: z.string().optional(),
     nationality: z.string().nullish(), photoUrl: z.string().nullish(), score: z.number(),
     result: z.string(), highRun1: z.number(), average: z.number().nullish(), isTbd: z.boolean().optional(),
+    innings: z.number().nullish(),
   })),
 });
 const rounds: Record<string, string> = {
@@ -209,6 +218,7 @@ export const worldSchedule = z.object({
         won: final && p.result === 'WIN',
         average: final ? p.average : null,
         highRun: final ? p.highRun1 : null,
+        innings: final ? p.innings : null,
       })),
     }];
   });

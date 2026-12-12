@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { mergeMatches, pba, readFeed, umb, upcoming, worldSchedule, type Scorecard } from './scoreboard';
+import { enrichMatch } from './portraits';
 
 function useLive(path: string, schema: typeof pba | typeof umb) {
   return useQuery({
     queryKey: [path],
-    queryFn: ({ signal }) => readFeed<Scorecard[]>(path, schema, signal),
+    queryFn: async ({ signal }) => (await readFeed<Scorecard[]>(path, schema, signal)).map(enrichMatch),
     refetchInterval: query => query.state.data?.length ? 15_000 : 60_000,
   });
 }
@@ -16,12 +17,12 @@ export function useBoardFeeds() {
   const world = useLive('/api/umb/live?mode=poll', umb);
   const fixtures = useQuery({
     queryKey: ['/api/upcoming'],
-    queryFn: ({ signal }) => readFeed('/api/upcoming', upcoming, signal),
+    queryFn: async ({ signal }) => (await readFeed('/api/upcoming', upcoming, signal)).map(enrichMatch),
     refetchInterval: 120_000,
   });
   const schedule = useQuery({
     queryKey: ['/api/umb/live'],
-    queryFn: ({ signal }) => readFeed('/api/umb/live', worldSchedule, signal),
+    queryFn: async ({ signal }) => (await readFeed('/api/umb/live', worldSchedule, signal)).map(enrichMatch),
     refetchInterval: 300_000,
   });
   const matches = useMemo(() => mergeMatches(

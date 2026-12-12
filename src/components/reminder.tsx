@@ -100,8 +100,8 @@ export function Reminder({ match, stale }: { match: Scorecard; stale: boolean })
   return (
     <Pressable accessibilityRole="button" onPress={toggle} disabled={busy || !ready}
       style={[common.button, enabled && { backgroundColor: ui.raised }, (busy || !ready) && common.pressed]}>
-      <Icon name={enabled ? 'bell-check' : 'bell-ring-outline'} color={enabled ? ui.yellow : 'white'} size={20} />
-      <Text style={common.buttonText}>{label}</Text>
+      <Icon name={enabled ? 'bell-check' : 'bell-ring-outline'} color={enabled ? ui.accent : ui.bg} size={20} />
+      <Text style={[common.buttonText, enabled && { color: ui.white }]}>{label}</Text>
     </Pressable>
   );
 }

@@ -17,8 +17,8 @@ const fixture = {
   sides: [{ name: 'Capak', memCode: 'M1', nation: 'TR' }, { name: 'Martinez', memCode: 'M2', nation: 'ES' }],
 };
 const worldPlayers = [
-  { playerNo: 10, nameEn: 'Quyet Chien TRAN', result: 'WIN', score: 50, average: 1.85, highRun1: 9 },
-  { playerNo: 20, nameEn: 'Torbjorn BLOMDAHL', result: 'LOSE', score: 37, average: 1.42, highRun1: 6 },
+  { playerNo: 10, nameEn: 'Quyet Chien Tran', result: 'WIN', score: 50, average: 1.85, highRun1: 9 },
+  { playerNo: 20, nameEn: 'Torbjorn Blomdahl', result: 'LOSE', score: 37, average: 1.42, highRun1: 6 },
 ];
 const feeds = {
   '/api/live': { reachable: true, matches: [] },
@@ -61,6 +61,8 @@ try {
   const shot = async name => {
     if (process.env.PBA_SCREENSHOTS) {
       await page.evaluate(() => document.fonts.ready);
+      await page.waitForFunction(() => document.getAnimations().every(animation =>
+        animation.playState !== 'running' || animation.effect?.getTiming().iterations === Infinity));
       await page.screenshot({ path: join(root, name + '.png') });
     }
   };
@@ -68,8 +70,23 @@ try {
   await text('UP NEXT').waitFor();
   await text('Latest results').waitFor();
   await shot('home');
+  const tournament = page.getByRole('button', { name: /World Cup 3-Cushion/ }).and(page.locator(':not([inert] *)'));
+  await tournament.click();
+  await text('Torbjorn Blomdahl').waitFor({ state: 'hidden' });
+  await tournament.click();
+  await text('Torbjorn Blomdahl').waitFor();
+  await button('Choose match date').click();
+  await text('Match dates').waitFor();
+  await shot('dates');
+  await page.getByRole('button', { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)/ }).first().click();
+  await text('UP NEXT').waitFor({ state: 'hidden' });
+  await text('Torbjorn Blomdahl').waitFor();
+  await button('Choose match date').click();
+  await button('All dates').click();
+  await text('UP NEXT').waitFor();
   await button('Live').click();
   await text('No matches in play').waitFor();
+  await shot('quiet');
   await button('PBA').click();
   await text('Capak').click();
   await button('Follow Capak').click();
@@ -83,17 +100,25 @@ try {
   await page.getByRole('tab', { name: 'Players' }).click();
   await page.getByPlaceholder('Name or country code').fill('Trần Quyết Chiến');
   await text('1 player').waitFor();
-  await button('Follow Quyet Chien TRAN').click();
-  await button('Unfollow Quyet Chien TRAN').waitFor();
+  await button('Follow Quyet Chien Tran').click();
+  await button('Unfollow Quyet Chien Tran').waitFor();
   await shot('players');
   await page.getByRole('tab', { name: 'Following' }).click();
   await page.waitForURL('**/following');
+  await button('Quyet Chien Tran').click();
+  await text('UP NEXT').waitFor({ state: 'hidden' });
+  await button('Quyet Chien Tran').click();
+  await text('UP NEXT').waitFor();
   await shot('following');
-  const result = page.getByRole('button', { name: /Quyet Chien TRAN.*Torbjorn BLOMDAHL/ })
+  const result = page.getByRole('button', { name: /Quyet Chien Tran.*Torbjorn Blomdahl/ })
     .and(page.locator(':not([inert] *)'));
   await result.click();
   await text('1.850').waitFor();
-  await button('Unfollow Quyet Chien TRAN').click();
+  await button('Quyet Chien Tran profile').click();
+  await text('Player profile').waitFor();
+  await button('Back').click();
+  await text('1.850').waitFor();
+  await button('Unfollow Quyet Chien Tran').click();
   await button('Back').click();
   await text('Capak').waitFor();
   await result.waitFor({ state: 'hidden' });
@@ -104,15 +129,42 @@ try {
   });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('https://app.test/');
-  await text('Live now').waitFor();
+  await text('LIVE').waitFor();
   await text('Latest results').waitFor();
   assert.equal(await page.getByText('Capak', { exact: true }).count(), 1);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   const tab = await text('Following').boundingBox();
   assert.ok(tab && tab.y + tab.height <= 640, 'Tab labels should fit the screen');
   await shot('live');
+  feeds['/api/live'].matches[0].sides[0].name = 'Alexandros Papadopoulos';
+  feeds['/api/live'].matches[0].sides[1].name = 'Nguyễn Thị Phương Anh';
+  feeds['/api/live'].matches[0].sides[0].points = 11;
+  await button('Refresh matches').click();
+  await text('11–9').waitFor();
+  await shot('long-names');
+  await text('11–9').click();
+  await text('Alexandros Papadopoulos').waitFor();
+  await shot('long-detail');
+  await button('Back').click();
+  feeds['/api/live'].reachable = false;
+  await button('Refresh matches').click();
+  await page.getByText(/Couldn’t update PBA scores/).waitFor();
+  await text('Cached').waitFor();
+  await text('Last known scores').waitFor();
+  await shot('outage');
+  feeds['/api/live'].reachable = true;
+  await page.getByText(/Couldn’t update PBA scores/).click();
+  await text('LIVE').waitFor();
+  await text('Cached').waitFor({ state: 'hidden' });
+  feeds['/api/live'] = { reachable: true, matches: [] };
+  feeds['/api/umb/live'].scheduleMatches = [];
+  feeds['/api/upcoming'].matches = [];
+  await page.setViewportSize({ width: 430, height: 932 });
+  await page.goto('https://app.test/');
+  await text('No matches published').waitFor();
+  await shot('empty');
   assert.deepEqual(errors, []);
-  console.log('Passed match navigation, filters, saved players, reload, search, results and live overlap.');
+  console.log('Passed match, date, follow and profile flows, live updates, long names, outages and quiet days.');
 } finally {
   await browser.close();
 }

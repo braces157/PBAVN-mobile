@@ -12,21 +12,32 @@ const row = z.object({
 });
 const world = z.object({
   id: z.number(), nameEn: z.string(), nameKo: z.string(), nick: z.string(), nation: z.string().nullish(),
-  photoUrl: z.string().nullish(), subtitle: z.string(),
+  photoUrl: z.string().nullish(), subtitle: z.string(), matches: z.number().optional(), average: z.number().nullish(),
 });
 
-export type DirectoryPlayer = Player & { search: string; subtitle: string };
+export type DirectoryPlayer = Player & {
+  search: string; subtitle: string; rank?: number; matches?: number; average?: number | null;
+};
+export function displayName(name: string) {
+  return name.replace(/\b([A-Z])([A-Z]{2,})(?=\b|\d)/g, (word, start, tail) =>
+    ['TBD', 'TBA', 'PBA', 'LPBA', 'UMB'].includes(word) ? word : start + tail.toLowerCase());
+}
+
+export function readableEvent(title: string) {
+  return title.replace(/^([A-Z][A-Z ]+) World Cup 3-Cushion (\d{4})$/,
+    (_, city, year) => displayName(city) + ' World Cup ' + year);
+}
 export const directory = z.object({ rows: z.array(row), umbPlayers: z.array(world) })
   .transform(({ rows, umbPlayers }) => {
     const pba = rows.sort((a,b) => (a.r ?? Infinity) - (b.r ?? Infinity)).map((p): DirectoryPlayer => ({
-      id: 'pba:' + p.c, name: p.e || p.k, nation: p.n,
+      id: 'pba:' + p.c, name: p.e || p.k, nation: p.n, rank: p.r,
       search: fold([p.e, p.k, p.n].join(' ')),
       subtitle: [p.l.startsWith('LPBA') ? 'LPBA' : 'PBA', p.r ? '#' + p.r : ''].filter(Boolean).join(' · '),
     }));
     const umb = umbPlayers.map((p): DirectoryPlayer => ({
       id: 'umb:' + p.id, name: p.nameEn || p.nick || p.nameKo, nation: p.nation, photo: p.photoUrl,
       search: fold([p.nameEn, p.nameKo, p.nick, p.nation].join(' ')),
-      subtitle: p.subtitle,
+      subtitle: p.subtitle, matches: p.matches, average: p.average,
     }));
     const all: DirectoryPlayer[] = [];
     for (let i = 0; i < Math.max(pba.length, umb.length); i++) {

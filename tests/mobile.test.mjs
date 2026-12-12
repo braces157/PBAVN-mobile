@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { directory, searchPlayers, savedPlayers, togglePlayer } from '../src/data/players.ts';
+import { directory, displayName, readableEvent, searchPlayers, savedPlayers, togglePlayer } from '../src/data/players.ts';
 import { mergeMatches, reminderAt, worldSchedule, upcoming } from '../src/data/scoreboard.ts';
 
 const directoryRows = directory.parse({
@@ -17,6 +17,13 @@ test('Vietnamese search ignores accents and word order, Korean aliases stay sear
   assert.equal(searchPlayers(directoryRows, 'minh duc', 'PBA')[0].id, 'pba:23');
   assert.equal(searchPlayers(directoryRows, '트란', 'UMB')[0].id, 'umb:23');
   assert.equal(searchPlayers(directoryRows, 'minh', 'UMB').length, 0);
+});
+
+test('screen labels keep circuit abbreviations and clean tournament names', () => {
+  assert.equal(displayName('Quyet Chien TRAN'), 'Quyet Chien Tran');
+  assert.equal(displayName('LPBA · TBD'), 'LPBA · TBD');
+  assert.equal(readableEvent('HURGHADA World Cup 3-Cushion 2026'), 'Hurghada World Cup 2026');
+  assert.equal(readableEvent('PBA World Championship'), 'PBA World Championship');
 });
 
 test('saved profiles survive serialization without carrying scores or colliding across tours', () => {
