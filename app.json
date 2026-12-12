@@ -13,6 +13,10 @@
     },
     "android": {
       "package": "com.braces157.pbavn",
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#09090B",
         "foregroundImage": "./assets/icon.png"
@@ -20,7 +24,9 @@
     },
     "plugins": [
       "expo-router",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font",
+      "expo-notifications"
     ]
   }
 }

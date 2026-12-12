@@ -1,0 +1,118 @@
+// Exercise Expo's production web output at phone sizes without a server or upstream data.
+import { chromium } from 'playwright-core';
+import { existsSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
+import assert from 'node:assert/strict';
+
+const executablePath = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome', '/usr/bin/chromium',
+].find(path => path && existsSync(path));
+const start = new Date(Date.now() + 2 * 3600_000 + 9 * 3600_000).toISOString();
+const fixture = {
+  iso: start.slice(0, 10), clock: start.slice(11, 16), round: 'Semi-final', href: '/fixtures',
+  sides: [{ name: 'Capak', memCode: 'M1', nation: 'TR' }, { name: 'Martinez', memCode: 'M2', nation: 'ES' }],
+};
+const worldPlayers = [
+  { playerNo: 10, nameEn: 'Quyet Chien TRAN', result: 'WIN', score: 50, average: 1.85, highRun1: 9 },
+  { playerNo: 20, nameEn: 'Torbjorn BLOMDAHL', result: 'LOSE', score: 37, average: 1.42, highRun1: 6 },
+];
+const feeds = {
+  '/api/live': { reachable: true, matches: [] },
+  '/api/umb/live?mode=poll': { reachable: true, tables: [] },
+  '/api/upcoming': { matches: [fixture, {
+    ...fixture, round: 'Final', clock: '', sides: [{ name: 'TBD' }, { name: 'TBD' }],
+  }] },
+  '/api/umb/live': { reachable: true, todayMatches: [], scheduleMatches: [{
+    matchNo: 100, gameNo: 12, stageName: 'FINAL-2', status: 'FINISHED', players: worldPlayers,
+    titleEn: 'World Cup 3-Cushion', kickoffIso: new Date(Date.now() - 86400_000).toISOString(),
+  }] },
+  '/api/search-index': {
+    rows: [{ c: 'M1', e: 'Can CAPAK', k: '', l: 'PBA1' }],
+    umbPlayers: worldPlayers.map(p => ({
+      id: p.playerNo, nameEn: p.nameEn, nameKo: '', nick: '', subtitle: 'UMB',
+    })),
+  },
+};
+const root = resolve('web-build');
+const browser = await chromium.launch({ executablePath, headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  page.setDefaultTimeout(6500);
+  const errors = [];
+  page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.hostname === 'app.test') {
+      const path = resolve(root, route.request().isNavigationRequest() ? 'index.html' : decodeURIComponent(url.pathname).slice(1));
+      assert.ok(path.startsWith(root + sep));
+      if (existsSync(path)) return route.fulfill({ path });
+    }
+    const json = feeds[url.pathname + url.search];
+    if (json) return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } });
+    return route.abort();
+  });
+
+  const text = name => page.getByText(name, { exact: true }).and(page.locator(':not([inert] *)')).last();
+  const button = name => page.getByRole('button', { name, exact: true }).last();
+  const shot = async name => {
+    if (process.env.PBA_SCREENSHOTS) {
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({ path: join(root, name + '.png') });
+    }
+  };
+  await page.goto('https://app.test/');
+  await text('UP NEXT').waitFor();
+  await text('Latest results').waitFor();
+  await shot('home');
+  await button('Live').click();
+  await text('No matches in play').waitFor();
+  await button('PBA').click();
+  await text('Capak').click();
+  await button('Follow Capak').click();
+  await button('Unfollow Capak').waitFor();
+  await shot('detail');
+  await button('Back').click();
+  await text('Following').click();
+  await text('Capak').waitFor();
+  await page.reload();
+  await text('Capak').waitFor();
+  await page.getByRole('tab', { name: 'Players' }).click();
+  await page.getByPlaceholder('Name or country code').fill('Trần Quyết Chiến');
+  await text('1 player').waitFor();
+  await button('Follow Quyet Chien TRAN').click();
+  await button('Unfollow Quyet Chien TRAN').waitFor();
+  await shot('players');
+  await page.getByRole('tab', { name: 'Following' }).click();
+  await page.waitForURL('**/following');
+  await shot('following');
+  const result = page.getByRole('button', { name: /Quyet Chien TRAN.*Torbjorn BLOMDAHL/ })
+    .and(page.locator(':not([inert] *)'));
+  await result.click();
+  await text('1.850').waitFor();
+  await button('Unfollow Quyet Chien TRAN').click();
+  await button('Back').click();
+  await text('Capak').waitFor();
+  await result.waitFor({ state: 'hidden' });
+
+  feeds['/api/live'].matches.push({
+    key: 'match-11', pstCode: '11', latestSet: { setNo: 2 }, activeSide: 1,
+    sides: fixture.sides.map((player, i) => ({ ...player, points: 8 + i, setsWon: i })),
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('https://app.test/');
+  await text('Live now').waitFor();
+  await text('Latest results').waitFor();
+  assert.equal(await page.getByText('Capak', { exact: true }).count(), 1);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  const tab = await text('Following').boundingBox();
+  assert.ok(tab && tab.y + tab.height <= 640, 'Tab labels should fit the screen');
+  await shot('live');
+  assert.deepEqual(errors, []);
+  console.log('Passed match navigation, filters, saved players, reload, search, results and live overlap.');
+} finally {
+  await browser.close();
+}

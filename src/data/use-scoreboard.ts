@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { pba, readFeed, umb, upcoming, type Scorecard } from './scoreboard';
+import { createContext, useContext, useMemo, useState } from 'react';
+import { mergeMatches, pba, readFeed, umb, upcoming, worldSchedule, type Scorecard } from './scoreboard';
 
 function useLive(path: string, schema: typeof pba | typeof umb) {
   return useQuery({
@@ -10,7 +10,8 @@ function useLive(path: string, schema: typeof pba | typeof umb) {
   });
 }
 
-export function useScoreboard() {
+// One set of polling timers for the tabs and the open match.
+export function useBoardFeeds() {
   const tour = useLive('/api/live', pba);
   const world = useLive('/api/umb/live?mode=poll', umb);
   const fixtures = useQuery({
@@ -18,16 +19,43 @@ export function useScoreboard() {
     queryFn: ({ signal }) => readFeed('/api/upcoming', upcoming, signal),
     refetchInterval: 120_000,
   });
+  const schedule = useQuery({
+    queryKey: ['/api/umb/live'],
+    queryFn: ({ signal }) => readFeed('/api/umb/live', worldSchedule, signal),
+    refetchInterval: 300_000,
+  });
+  const matches = useMemo(() => mergeMatches(
+    [...tour.data ?? [], ...world.data ?? []],
+    [...fixtures.data ?? [], ...schedule.data ?? []],
+  ), [tour.data, world.data, fixtures.data, schedule.data]);
 
   const [refreshing, setRefreshing] = useState(false);
+  const sources = [tour, world, fixtures, schedule];
+  const names = ['PBA scores', 'UMB scores', 'PBA schedule', 'UMB events'];
+
   async function refresh() {
     setRefreshing(true);
     try {
-      await Promise.all([tour.refetch(), world.refetch(), fixtures.refetch()]);
+      await Promise.all(sources.map(source => source.refetch({ cancelRefetch: false })));
     } finally {
       setRefreshing(false);
     }
   }
 
-  return { tour, world, fixtures, refreshing, refresh };
+  return {
+    matches, refreshing, refresh,
+    updatedAt: Math.max(...sources.map(source => source.dataUpdatedAt)),
+    loading: sources.some(source => source.isPending),
+    errors: names.filter((_, i) => sources[i].isError),
+    stale: (match: Scorecard) => match.state === 'live'
+      ? (match.tour === 'UMB' ? world : tour).isError
+      : (match.tour === 'UMB' ? schedule : fixtures).isError,
+  };
+}
+
+export const Board = createContext<ReturnType<typeof useBoardFeeds> | null>(null);
+export function useScoreboard() {
+  const board = useContext(Board);
+  if (!board) throw new Error('Missing scoreboard');
+  return board;
 }
