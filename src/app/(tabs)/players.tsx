@@ -1,16 +1,19 @@
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { PlayerStrip } from '../../components/player-strip';
-import { common, Filters, IconButton, LoadingRows, Notice, PlayerRow, Screen, ui } from '../../components/ui';
+import { common, IconButton, LoadingRows, Notice, PlayerRow, Screen, ui } from '../../components/ui';
+import { CompetitionPicker } from '../../components/picker';
+import { competitions } from '../../data/scoreboard';
+import calendar from '../../data/competitions.json';
 import { searchPlayers, type DirectoryPlayer } from '../../data/players';
 import { useDirectory } from '../../data/use-directory';
 import { useScoreboard } from '../../data/use-scoreboard';
 
-const options = ['All', 'PBA', 'UMB'] as const;
 export default function Players() {
-  const [filter, setFilter] = useState<typeof options[number]>('All');
+  const { tour } = useLocalSearchParams<{ tour?: string }>();
+  const filter = competitions.find(option => option === tour) ?? 'All';
   const [text, setText] = useState('');
   const query = useDeferredValue(text);
   const players = useDirectory();
@@ -27,8 +30,7 @@ export default function Players() {
     <Screen>
       <View style={[common.header, { paddingRight: 18 }]}>
         <Text style={[common.title, common.flex]}>Players</Text>
-        {players.isFetching ? <ActivityIndicator color={ui.accent} />
-          : <Text style={common.caption}>{results.length.toLocaleString()} {results.length === 1 ? 'player' : 'players'}</Text>}
+        <CompetitionPicker value={filter} onPick={value => router.setParams({ tour: value })} />
       </View>
       <View style={styles.search}>
         <Icon name="magnify" size={22} color={ui.sub} />
@@ -37,18 +39,23 @@ export default function Players() {
           placeholderTextColor={ui.sub} style={styles.input} returnKeyType="search" />
         {!!text && <IconButton label="Clear search" icon="close" onPress={() => setText('')} />}
       </View>
-      <Filters options={options} value={filter} onPick={setFilter} />
       <FlatList ref={list} data={results} keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag" keyExtractor={item => item.id} contentContainerStyle={common.content}
         initialNumToRender={9} windowSize={3} showsVerticalScrollIndicator={false}
-        ListHeaderComponent={!query && featured.length > 0 ? (
-          <View style={styles.intro}>
-            <Text style={common.section}>In the draw</Text>
-            <PlayerStrip players={featured} onSelect={player => router.push({ pathname: '/player', params: { id: player.id } })} />
-            <Text style={styles.label}>Directory</Text>
+        ListHeaderComponent={<>
+          {!query && featured.length > 0 && (
+            <View style={styles.intro}>
+              <Text style={common.section}>In the draw</Text>
+              <PlayerStrip players={featured} onSelect={player => router.push({ pathname: '/player', params: { id: player.id } })} />
+            </View>
+          )}
+          <View style={[common.row, styles.directory]}>
+            <Text style={[common.section, common.flex]}>{query ? 'Results' : filter === 'Team League' ? calendar.season : 'Directory'}</Text>
+            {players.isFetching ? <ActivityIndicator color={ui.accent} />
+              : <Text style={common.caption}>{results.length.toLocaleString()} {results.length === 1 ? 'player' : 'players'}</Text>}
           </View>
-        ) : undefined}
-        renderItem={({ item }) => <PlayerRow player={item} subtitle={item.subtitle} />}
+        </>}
+        renderItem={({ item }) => <PlayerRow player={item} subtitle={filter === 'Team League' ? item.club : item.subtitle} />}
         ListEmptyComponent={players.isPending ? <LoadingRows /> : players.isError
           ? <Notice title="Directory unavailable" text="Check your connection and try again."
               action="Try again" onPress={() => players.refetch()} icon="wifi-off" />
@@ -63,5 +70,5 @@ const styles = StyleSheet.create({
     marginBottom: 6, backgroundColor: ui.panel, borderRadius: 14, borderColor: ui.line, borderWidth: 1 },
   input: { flex: 1, minHeight: 48, color: ui.white, fontFamily: 'Inter', fontSize: 16 },
   intro: { gap: 12, paddingTop: 20 },
-  label: { ...common.section, marginTop: 10, marginBottom: 6 },
+  directory: { marginTop: 18, marginBottom: 6 },
 });

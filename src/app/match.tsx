@@ -111,7 +111,7 @@ export default function MatchScreen() {
         <Reminder key={match.id} match={match} stale={isStale} />
         <Comparison match={match} />
         <View style={styles.block}>
-          <Text style={common.section}>{match.series === 'Games' ? 'Teams' : 'Players'}</Text>
+          <Text style={common.section}>{match.tour === 'Team League' ? 'Teams' : 'Players'}</Text>
           <View>
             {match.sides.map((side, index) => <PlayerRow key={index} player={side} subtitle={match.tour} />)}
           </View>

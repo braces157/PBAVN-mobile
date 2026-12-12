@@ -88,15 +88,15 @@ export function IconButton({ icon, label, onPress, color = ui.white, disabled = 
   );
 }
 
-export function Filters<T extends string>({ options, value, onPick, liveCount = 0 }: {
-  options: readonly T[]; value: T; onPick: (value: T) => void; liveCount?: number;
+export function Filters<T extends string>({ options, value, onPick, liveCount = 0, compact }: {
+  options: readonly T[]; value: T; onPick: (value: T) => void; liveCount?: number; compact?: boolean;
 }) {
   return (
-    <View style={styles.filters}>
+    <View style={compact ? styles.compact : styles.filters}>
       {options.map(item => (
         <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: value === item }}
           accessibilityLabel={item} onPress={() => { if (item !== value) { feedback(); onPick(item); } }}
-          style={({ pressed }) => [styles.filter, pressed && common.pressed]}>
+          style={({ pressed }) => [styles.filter, compact && styles.smallTab, pressed && common.pressed]}>
           {item === 'Live' && <View style={[styles.dot, { backgroundColor: liveCount ? ui.urgent : ui.dim }]} />}
           <Text style={[styles.filterText, value === item && styles.selected]}>{item}</Text>
           {item === 'Live' && liveCount > 0 && <Text style={styles.liveCount}>{liveCount}</Text>}
@@ -142,7 +142,7 @@ export function FollowButton({ player }: { player: Player }) {
 }
 
 export function PlayerRow({ player, subtitle, onPress }: { player: Player; subtitle?: string; onPress?: () => void }) {
-  const league = player.id.startsWith('umb:') ? 'UMB' : 'PBA';
+  const league = player.tour ?? (player.id.startsWith('umb:') ? 'UMB' : 'PBA');
   const country = nationCode(player.nation);
   return (
     <View style={styles.player}>
@@ -174,6 +174,8 @@ const styles = StyleSheet.create({
   tap: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center', borderRadius: 24 },
   tapActive: { backgroundColor: ui.raised, opacity: .75 },
   filters: { flexDirection: 'row', borderBottomColor: ui.line, borderBottomWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12 },
+  compact: { flexDirection: 'row', alignItems: 'center' },
+  smallTab: { flex: 0, minWidth: 56, paddingHorizontal: 11 },
   filter: { flex: 1, minHeight: 48, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
   filterText: { fontSize: 15, color: ui.sub, fontFamily: 'InterMedium', letterSpacing: -.2, flexShrink: 1, textAlign: 'center' },
   selected: { color: ui.accent },

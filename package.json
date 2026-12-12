@@ -48,6 +48,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "refresh:portraits": "node --use-system-ca scripts/refresh-portraits.mjs",
+    "refresh:competitions": "node --use-system-ca scripts/refresh-competitions.mjs",
     "check": "npm run lint && npm run typecheck && npm test",
     "export:android": "expo export --platform android",
     "test:ui": "expo export --platform web --output-dir web-build && node tests/mobile-ui.mjs"

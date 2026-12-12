@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { directory, displayName, readableEvent, searchPlayers, savedPlayers, togglePlayer } from '../src/data/players.ts';
+import { directory, displayName, profile, readableEvent, searchPlayers, savedPlayers, togglePlayer } from '../src/data/players.ts';
 import { mergeMatches, reminderAt, worldSchedule, upcoming } from '../src/data/scoreboard.ts';
 
 const directoryRows = directory.parse({
@@ -17,6 +17,45 @@ test('Vietnamese search ignores accents and word order, Korean aliases stay sear
   assert.equal(searchPlayers(directoryRows, 'minh duc', 'PBA')[0].id, 'pba:23');
   assert.equal(searchPlayers(directoryRows, '트란', 'UMB')[0].id, 'umb:23');
   assert.equal(searchPlayers(directoryRows, 'minh', 'UMB').length, 0);
+});
+
+test('LPBA has a separate directory and keeps PBA profile IDs across saved follows', () => {
+  const catalog = directory.parse({ rows: [
+    { c: 'M1', e: 'A Lee', k: '', l: 'LPBA1' },
+    { c: 'M2', e: 'B Lee', k: '', l: 'PBA1' },
+    { c: 'M3', e: 'C Lee', k: '', l: 'LPBA9' },
+  ], umbPlayers: [] });
+  const women = searchPlayers(catalog, 'lee', 'LPBA');
+  assert.deepEqual(women.map(p => p.id), ['pba:M1', 'pba:M3']);
+  assert.deepEqual(searchPlayers(catalog, '', 'PBA').map(p => p.id), ['pba:M2']);
+  const saved = savedPlayers.parse(JSON.parse(JSON.stringify(togglePlayer([], women[0]))));
+  assert.equal(saved[0].tour, 'LPBA');
+  assert.equal(profile(saved[0]), '/players/M1');
+  assert.deepEqual(togglePlayer([{ id: 'pba:M1', name: 'A' }], women[0]), []);
+});
+
+test('published LPBA fixtures are replaced when the same players go live', () => {
+  const [scheduled] = upcoming.parse({ matches: [{
+    iso: '2026-12-12', clock: '18:00', round: 'Final', href: '/fixtures', league: 'LPBA1',
+    sides: [{ name: 'A', memCode: 'M1' }, { name: 'B', memCode: 'M2' }],
+  }] });
+  assert.equal(scheduled.tour, 'LPBA');
+  assert.equal(scheduled.label, 'LPBA');
+  const live = { ...scheduled, state: 'live', id: 'live-final' };
+  assert.deepEqual(mergeMatches([live], [scheduled]), [live]);
+});
+
+test('Team League membership is independent of the player’s individual circuit', () => {
+  const catalog = directoryRows.map(row => row.id === 'pba:23' ? { ...row, tour: 'LPBA', club: 'Blue Club' } : row);
+  assert.equal(searchPlayers(catalog, '', 'Team League')[0].id, 'pba:23');
+  assert.equal(searchPlayers(catalog, '', 'LPBA')[0].id, 'pba:23');
+  assert.equal(searchPlayers(catalog, '', 'PBA').length, 0);
+  const [team] = upcoming.parse({ matches: [{
+    iso: '2027-01-16', clock: '13:00', round: 'Team League', href: '/teams/matches/100?season=2026',
+    sides: [{ name: 'Blue Club' }, { name: 'Red Club' }],
+  }] });
+  assert.equal(team.tour, 'Team League');
+  assert.equal(team.detail, '');
 });
 
 test('screen labels keep circuit abbreviations and clean tournament names', () => {

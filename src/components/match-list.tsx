@@ -5,13 +5,15 @@ import { useFollowing } from '../data/following';
 import type { Scorecard } from '../data/scoreboard';
 import { useScoreboard } from '../data/use-scoreboard';
 import { MatchRow, ScorePanel } from './matches';
+import { TourCalendar } from './tour-calendar';
 import { common, LoadingRows, Notice, openHub, ui } from './ui';
 
 const headings = { live: 'Live now', scheduled: 'Schedule', final: 'Latest results' };
 const group = (m: Scorecard) => [m.state, m.event ?? m.label].join(':');
 
-export function MatchList({ matches, filter, header, onReset, selectedDay }: {
+export function MatchList({ matches, filter, header, onReset, selectedDay, liveOnly = false }: {
   matches: Scorecard[]; filter: string; header?: React.ReactElement; onReset?: () => void; selectedDay?: string;
+  liveOnly?: boolean;
 }) {
   const { errors, stale, loading, refresh, refreshing, updatedAt } = useScoreboard();
   const { ids } = useFollowing();
@@ -23,18 +25,26 @@ export function MatchList({ matches, filter, header, onReset, selectedDay }: {
   const feature = filter === 'Profile' ? undefined : topMatch;
   const circuits = Array.from(new Set(matches.filter(m => m.state === 'scheduled').map(m => m.label)));
   const rows = matches.filter(m => m !== feature);
-  const issues = errors.filter(name => filter === 'Live' ? name.endsWith('scores')
-    : filter === 'All' || filter === 'Following' || filter === 'Profile' || name.startsWith(filter));
-  const empty = filter === 'Live' ? 'No matches in play' : filter === 'Following'
+  const sharedFeed = filter === 'LPBA' || filter === 'Team League';
+  const feed = sharedFeed ? 'PBA' : filter;
+  const issues = errors.filter(name => (!liveOnly || name.endsWith('scores')) &&
+    (filter === 'All' || filter === 'Following' || filter === 'Profile' || name.startsWith(feed)))
+    .map(name => sharedFeed ? name.replace(/^PBA/, filter) : name);
+  const empty = liveOnly ? 'No matches in play' : filter === 'Following'
     ? 'Between matches' : 'No matches published';
   const explanation = filter === 'Following'
     ? 'Scores and fixtures for the players you follow will appear here.'
-    : filter === 'Live' ? 'Live tables will appear here as soon as play begins.'
+    : liveOnly ? 'Live tables will appear here as soon as play begins.'
       : 'The tour has no fixtures for this selection.';
+  const calendarLinks = filter === 'Team League' ? [['Team fixtures', '/teams/matches'], ['Standings', '/teams']]
+    : filter === 'LPBA' ? [['LPBA calendar', '/schedule?league=LPBA1']]
+    : filter === 'PBA' ? [['PBA calendar', '/schedule?league=PBA1']]
+    : filter === 'UMB' ? [['UMB calendar', '/umb/schedule']]
+    : [['PBA calendar', '/schedule'], ['UMB calendar', '/umb/schedule']];
 
   return (
     <FlatList
-      key={filter + (selectedDay ?? '')}
+      key={filter + (selectedDay ?? '') + liveOnly}
       data={rows}
       keyExtractor={item => item.id}
       refreshing={refreshing}
@@ -54,14 +64,16 @@ export function MatchList({ matches, filter, header, onReset, selectedDay }: {
         </View>
       }
       ListEmptyComponent={filter !== 'Profile' && !loading && !feature && !issues.length
-        ? <Notice title={empty} text={explanation} action={onReset ? 'See all matches' : undefined} onPress={onReset}
-            icon={filter === 'Live' ? 'access-point' : 'calendar-blank-outline'} /> : undefined}
+        ? sharedFeed && !selectedDay && !liveOnly ? <TourCalendar now={updatedAt} tour={filter} />
+          : <Notice title={empty} text={explanation} action={onReset ? 'See all matches' : undefined} onPress={onReset}
+              icon={liveOnly ? 'access-point' : 'calendar-blank-outline'} /> : undefined}
       renderItem={({ item, index }) => {
         const previous = rows[index - 1];
         const next = rows[index + 1];
         const section = previous?.state !== item.state;
         const key = group(item);
         const first = !previous || group(previous) !== key;
+        const showCircuit = !item.event && (item.state === 'live' || circuits.length > 1);
         const last = !next || group(next) !== key;
         const collapsed = item.event && closed.includes(key);
         return (
@@ -82,6 +94,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay }: {
                 <Icon name={collapsed ? 'chevron-down' : 'chevron-up'} color={ui.sub} size={18} />
               </Pressable>
             )}
+            {first && showCircuit && <Text style={styles.circuit}>{item.label}</Text>}
             {!collapsed && <MatchRow match={item} first={first && !item.event} last={last} stale={stale(item)}
               saved={filter !== 'Following' && filter !== 'Profile' && followed(item)} />}
           </>
@@ -89,10 +102,9 @@ export function MatchList({ matches, filter, header, onReset, selectedDay }: {
       }}
       ListFooterComponent={filter === 'Profile' ? undefined :
         <View style={styles.links}>
-          {['PBA', 'UMB'].map(tour => (
-            <Pressable key={tour} accessibilityRole="link" style={styles.link}
-              onPress={() => openHub(tour === 'UMB' ? '/umb/schedule' : '/schedule')}>
-              <Text style={styles.linkText}>{tour} calendar</Text>
+          {calendarLinks.map(([title, path]) => (
+            <Pressable key={path} accessibilityRole="link" style={styles.link} onPress={() => openHub(path)}>
+              <Text style={styles.linkText}>{title}</Text>
               <Icon name="arrow-top-right" size={16} color={ui.sub} />
             </Pressable>
           ))}
@@ -110,6 +122,7 @@ const styles = StyleSheet.create({
   collapsed: { borderRadius: 16 },
   eventText: { fontSize: 13, fontFamily: 'InterMedium', color: ui.white, flex: 1 },
   small: { color: ui.sub, fontSize: 12, fontFamily: 'Inter' },
+  circuit: { ...common.label, paddingVertical: 9, paddingLeft: 3 },
   links: { flexDirection: 'row', gap: 10, marginTop: 13 },
   link: { flexDirection: 'row', flex: 1, gap: 4, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   linkText: { color: ui.sub, fontSize: 13, fontFamily: 'InterMedium', textAlign: 'center' },

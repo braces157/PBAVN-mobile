@@ -11,9 +11,13 @@ const identity = {
   nation: z.string().nullish(),
 };
 
+export const competitions = ['All', 'PBA', 'LPBA', 'Team League', 'UMB'] as const;
+export type Competition = typeof competitions[number];
+export type Tour = Exclude<Competition, 'All'>;
 export type Player = {
   id: string;
   name: string;
+  tour?: Tour;
   nation?: string | null;
   photo?: string | null;
 };
@@ -31,7 +35,8 @@ export type Side = Player & {
 
 export type Scorecard = {
   id: string;
-  tour: 'PBA' | 'UMB';
+  tour: Tour;
+  circuit?: string;
   state: 'live' | 'scheduled' | 'final';
   start: number | null;
   label: string;
@@ -47,7 +52,7 @@ export type Scorecard = {
 const pbaMatch = z.object({
   key: z.string(),
   pstCode: z.string(),
-  circuit: z.string().optional(),
+  circuit: z.string().nullish(),
   activeSide: z.number().nullish(),
   latestSet: z.object({ setNo: z.number() }),
   fixtureScore: z.array(z.number()).length(2).optional(),
@@ -66,14 +71,16 @@ const pbaMatch = z.object({
 
 export const pba = z.object({ reachable: online, matches: z.array(pbaMatch) })
   .transform(({ matches }) => matches.map((match): Scorecard => {
-    const team = !!match.fixtureScore;
+    const team = !!match.fixtureScore || match.circuit === 'TLG';
+    const tour = team ? 'Team League' : match.circuit?.startsWith('LPBA') ? 'LPBA' : 'PBA';
     const set = match.latestSet.setNo;
     return {
       id: match.key,
-      tour: 'PBA',
+      tour,
+      circuit: match.circuit || undefined,
       state: 'live',
       start: null,
-      label: team ? 'Team League' : match.circuit === 'LPBA1' ? 'LPBA' : 'PBA',
+      label: tour,
       detail: set > 0 ? `${team ? 'Game' : 'Set'} ${set}` : '',
       path: match.pstCode ? `/matches/${encodeURIComponent(match.pstCode)}?live=1` : '/live',
       paused: false,
@@ -157,22 +164,28 @@ export const upcoming = z.object({
     clock: z.string(),
     round: z.string(),
     href: z.string(),
+    circuit: z.string().nullish(),
+    league: z.string().nullish(),
     sides: z.array(z.object(identity)).length(2),
   })),
-}).transform(({ matches }) => matches.map((match, index): Scorecard => ({
-  id: `pba-${match.iso}-${match.sides.map(s => s.memCode || s.name).join('-')}-${match.clock || index}-${match.round}`,
-  tour: 'PBA',
-  state: 'scheduled',
-  label: 'PBA',
-  detail: match.round,
-  paused: false,
-  path: match.href,
-  sides: match.sides.map(side => ({
-    id: side.memCode ? 'pba:' + side.memCode : '',
-    name: side.name, nation: side.nation, points: null,
-  })),
-  start: kickoff(match.iso, match.clock),
-})));
+}).transform(({ matches }) => matches.map((match, index): Scorecard => {
+  const circuit = match.circuit || match.league || undefined;
+  const team = circuit === 'TLG' || match.href.startsWith('/teams/') || match.round === 'Team League';
+  const tour = team ? 'Team League' : circuit?.startsWith('LPBA') ? 'LPBA' : 'PBA';
+  return {
+    id: `pba-${match.iso}-${match.sides.map(s => s.memCode || s.name).join('-')}-${match.clock || index}-${match.round}`,
+    circuit, tour, label: tour,
+    state: 'scheduled',
+    detail: match.round === tour ? '' : match.round,
+    paused: false,
+    path: match.href,
+    sides: match.sides.map(side => ({
+      id: !team && side.memCode ? 'pba:' + side.memCode : '',
+      name: side.name, nation: side.nation, points: null,
+    })),
+    start: kickoff(match.iso, match.clock),
+  };
+}));
 
 const tournamentMatch = z.object({
   matchNo: z.number(), gameNo: z.number(), stageName: z.string(), status: z.string(),
@@ -230,7 +243,7 @@ export function mergeMatches(live: Scorecard[], fixtures: Scorecard[]) {
   const players = (match: Scorecard) => match.sides.map(s => s.id).sort().join('|');
   const active = new Set(live.filter(m => m.sides.every(p => p.id)).map(players));
   const pending = fixtures.filter(m => !ids.has(m.id)
-    && !(m.state === 'scheduled' && m.tour === 'PBA' && active.has(players(m))));
+    && !(m.state === 'scheduled' && m.tour !== 'UMB' && active.has(players(m))));
   const byTime = (a: Scorecard, b: Scorecard) => (a.start ?? Infinity) - (b.start ?? Infinity);
   return [...live, ...pending.filter(m => m.state === 'scheduled').sort(byTime),
     ...pending.filter(m => m.state === 'final').sort((a, b) => (b.start ?? 0) - (a.start ?? 0))];

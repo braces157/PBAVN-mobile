@@ -31,7 +31,11 @@ const feeds = {
     titleEn: 'World Cup 3-Cushion', kickoffIso: new Date(Date.now() - 86400_000).toISOString(),
   }] },
   '/api/search-index': {
-    rows: [{ c: 'M1', e: 'Can CAPAK', k: '', l: 'PBA1' }],
+    rows: [
+      { c: 'M1', e: 'Can CAPAK', k: '', l: 'PBA1' },
+      { c: 'M3', e: 'Test Lee', k: '', l: 'LPBA1' },
+      { c: 'M0020031', e: 'Yu-na Lee', k: '', l: '' },
+    ],
     umbPlayers: worldPlayers.map(p => ({
       id: p.playerNo, nameEn: p.nameEn, nameKo: '', nick: '', subtitle: 'UMB',
     })),
@@ -57,7 +61,12 @@ try {
   });
 
   const text = name => page.getByText(name, { exact: true }).and(page.locator(':not([inert] *)')).last();
-  const button = name => page.getByRole('button', { name, exact: true }).last();
+  const button = name => page.getByRole('button', { name, exact: true }).and(page.locator(':not([inert] *)')).last();
+  const choose = async name => {
+    await button('Choose competition').click();
+    await button(name).click();
+    await button('Close picker').waitFor({ state: 'hidden' });
+  };
   const shot = async name => {
     if (process.env.PBA_SCREENSHOTS) {
       await page.evaluate(() => document.fonts.ready);
@@ -87,7 +96,30 @@ try {
   await button('Live').click();
   await text('No matches in play').waitFor();
   await shot('quiet');
-  await button('PBA').click();
+  await button('Choose competition').click();
+  await button('Team League').waitFor();
+  await shot('competitions');
+  await button('LPBA').click();
+  await text('No matches in play').waitFor();
+  await button('All').click();
+  await text('LPBA Tour').waitFor();
+  await text('LPBA calendar').waitFor();
+  await button('See all LPBA players').waitFor();
+  await shot('lpba-break');
+  await button('See all LPBA players').click();
+  await text('Yu-na Lee').waitFor();
+  await page.getByPlaceholder('Name or country code').fill('Orie Hida');
+  await text('Orie Hida').waitFor();
+  await text('1 player').waitFor();
+  await choose('Team League');
+  await text('Orie Hida').waitFor();
+  await text('1 player').waitFor();
+  await button('Clear search').click();
+  await page.getByRole('tab', { name: 'Matches' }).click();
+  await page.waitForURL('https://app.test/');
+  await choose('Team League');
+  await text('Team fixtures').waitFor();
+  await choose('PBA');
   await text('Capak').click();
   await button('Follow Capak').click();
   await button('Unfollow Capak').waitFor();
@@ -98,6 +130,13 @@ try {
   await page.reload();
   await text('Capak').waitFor();
   await page.getByRole('tab', { name: 'Players' }).click();
+  await choose('LPBA');
+  await text('Test Lee').waitFor();
+  await text('Yu-na Lee').waitFor();
+  await choose('PBA');
+  await text('1 player').waitFor();
+  await text('Test Lee').waitFor({ state: 'hidden' });
+  await choose('All competitions');
   await page.getByPlaceholder('Name or country code').fill('Trần Quyết Chiến');
   await text('1 player').waitFor();
   await button('Follow Quyet Chien Tran').click();
@@ -156,6 +195,44 @@ try {
   await page.getByText(/Couldn’t update PBA scores/).click();
   await text('LIVE').waitFor();
   await text('Cached').waitFor({ state: 'hidden' });
+  feeds['/api/upcoming'].matches.push({
+    ...fixture, href: '/fixtures?seq=tour2026051309394944',
+    sides: [{ name: 'Test Lee', memCode: 'M3' }, { name: 'Test Kim', memCode: 'M4' }],
+  });
+  await button('Refresh matches').click();
+  await choose('LPBA');
+  await text('Test Lee').waitFor();
+  await text('Alexandros Papadopoulos').waitFor({ state: 'hidden' });
+  feeds['/api/live'].matches.push({
+    key: 'lpba-12', pstCode: '12', circuit: 'LPBA1', latestSet: { setNo: 1 },
+    sides: feeds['/api/upcoming'].matches.at(-1).sides.map((p, i) => ({ ...p, points: i + 1, setsWon: 0 })),
+  });
+  await button('Refresh matches').click();
+  await text('LPBA  ·  Set 1').waitFor();
+  assert.equal(await page.getByText('Test Lee', { exact: true }).count(), 1);
+  await shot('lpba-live');
+  await text('Test Lee').click();
+  await text('Match centre').waitFor();
+  await button('Follow Test Lee').click();
+  await button('Back').click();
+  await page.getByRole('tab', { name: 'Following' }).click();
+  await text('Test Lee').waitFor();
+  feeds['/api/live'].matches.push({
+    key: 'team-1', pstCode: '', latestSet: { setNo: 3 }, fixtureScore: [2, 0],
+    sides: ['Blue Club', 'Red Club'].map(name => ({ name, points: 7, setsWon: 0 })),
+  });
+  await page.goto('https://app.test/');
+  await choose('Team League');
+  await button('Live').click();
+  await text('Blue Club').waitFor();
+  await text('Test Lee').waitFor({ state: 'hidden' });
+  await shot('team-live');
+  await choose('LPBA');
+  await text('Test Lee').waitFor();
+  await text('Blue Club').waitFor({ state: 'hidden' });
+  await choose('PBA');
+  await text('Alexandros Papadopoulos').waitFor();
+  await text('Test Lee').waitFor({ state: 'hidden' });
   feeds['/api/live'] = { reachable: true, matches: [] };
   feeds['/api/umb/live'].scheduleMatches = [];
   feeds['/api/upcoming'].matches = [];
@@ -164,7 +241,7 @@ try {
   await text('No matches published').waitFor();
   await shot('empty');
   assert.deepEqual(errors, []);
-  console.log('Passed match, date, follow and profile flows, live updates, long names, outages and quiet days.');
+  console.log('Passed competition picker, LPBA and Team League, date, follow and profile flows, live updates, long names, outages and quiet days.');
 } finally {
   await browser.close();
 }

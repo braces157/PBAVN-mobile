@@ -36,7 +36,7 @@ export default function PlayerScreen() {
     </Screen>
   );
 
-  const subtitle = record?.subtitle.split(' · ')[0] || (id.startsWith('pba:') ? 'PBA' : 'UMB');
+  const subtitle = record?.subtitle.split(' · ')[0] || player.tour || (id.startsWith('pba:') ? 'PBA' : 'UMB');
   const entries = [
     { name: 'Rank', value: record?.rank ? '#' + record.rank : undefined },
     { name: 'Matches', value: record?.matches },

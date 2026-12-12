@@ -26,6 +26,7 @@ test('score changes preserve identity and distinguish a missing score from zero'
   const feed = { reachable: true, matches: [structuredClone(match)] };
   const [first] = pba.parse(feed);
   assert.equal(first.label, 'LPBA');
+  assert.equal(first.tour, 'LPBA');
   assert.deepEqual(first.sides.map(side => side.points), [null, 0]);
   assert.equal(first.sides[1].active, true);
   feed.matches[0].sides[1].points = 2;
@@ -39,6 +40,7 @@ test('team results use games won and do not link to an empty scorecard', () => {
   const team = { ...match, pstCode: '', fixtureScore: [2, 0] };
   const [card] = pba.parse({ reachable: true, matches: [team] });
   assert.equal(card.series, 'Games');
+  assert.equal(card.tour, 'Team League');
   assert.deepEqual(card.sides.map(side => side.wins), [2, 0]);
   assert.equal(card.path, '/live');
 });
