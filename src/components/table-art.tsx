@@ -10,7 +10,7 @@ export function TableArt() {
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0.92" y2="1">
             <Stop offset="0" stopColor="#253D35" />
-            <Stop offset=".43" stopColor="#1B302C" />
+            <Stop offset="0.43" stopColor="#1B302C" />
             <Stop offset="1" stopColor="#16221F" />
           </LinearGradient>
         </Defs>

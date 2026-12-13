@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import calendar from '../data/competitions.json';
 import { useDirectory } from '../data/use-directory';
-import { common, openHub, PlayerRow, ui } from './ui';
+import { common, PlayerRow, ui } from './ui';
+import { openPage } from '../data/navigation';
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 const full = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -24,15 +25,15 @@ export function TourCalendar({ now, tour }: { now: number; tour: 'LPBA' | 'Team 
   return (
     <View style={styles.wrap}>
       <Text accessibilityRole="header" style={common.section}>{team ? 'Team League' : 'LPBA Tour'}</Text>
-      <Text style={common.caption}>No {tour} matches listed for today or tomorrow.</Text>
+      <Text style={common.caption}>No upcoming {tour} matches listed for today or tomorrow.</Text>
       {panels.map(({ event, label }) => event && (
-        <Pressable key={event.id} accessibilityRole="link" onPress={() => openHub('/schedule/' + event.id)}
+        <Pressable key={event.id} accessibilityRole="button" onPress={() => openPage('event?id=' + event.id)}
           style={({ pressed }) => [common.card, styles.card, pressed && common.pressed]}>
           <View style={common.row}>
             <Icon name={event === next ? 'calendar-blank-outline' : 'trophy-outline'}
               color={event === next ? ui.accent : ui.yellow} size={18} />
             <Text style={[common.label, common.flex]}>{label.toUpperCase()}</Text>
-            <Icon name="arrow-top-right" size={18} color={ui.sub} />
+            <Icon name="chevron-right" size={18} color={ui.sub} />
           </View>
           <Text style={common.name}>{event.name}</Text>
           <Text style={common.caption}>

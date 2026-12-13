@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core';
 import { existsSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import assert from 'node:assert/strict';
+import { exploreFlows } from './explore-flows.mjs';
 
 const executablePath = [
   process.env.CHROME_PATH,
@@ -21,6 +22,8 @@ const worldPlayers = [
   { playerNo: 20, nameEn: 'Torbjorn Blomdahl', result: 'LOSE', score: 37, average: 1.42, highRun1: 6 },
 ];
 const feeds = {
+  '/api/mobile/schedule': {title:'Daily schedule',sections:[]},
+  '/api/mobile/schedule?day=latest': {title:'Daily schedule',sections:[]},
   '/api/live': { reachable: true, matches: [] },
   '/api/umb/live?mode=poll': { reachable: true, tables: [] },
   '/api/upcoming': { matches: [fixture, {
@@ -240,6 +243,7 @@ try {
   await page.goto('https://app.test/');
   await text('No matches published').waitFor();
   await shot('empty');
+  await exploreFlows({page,feeds,button,text,shot});
   assert.deepEqual(errors, []);
   console.log('Passed competition picker, LPBA and Team League, date, follow and profile flows, live updates, long names, outages and quiet days.');
 } finally {

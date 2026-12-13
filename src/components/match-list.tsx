@@ -6,10 +6,24 @@ import type { Scorecard } from '../data/scoreboard';
 import { useScoreboard } from '../data/use-scoreboard';
 import { MatchRow, ScorePanel } from './matches';
 import { TourCalendar } from './tour-calendar';
-import { common, LoadingRows, Notice, openHub, ui } from './ui';
+import { common, LoadingRows, Notice, ui } from './ui';
+import { openPage } from '../data/navigation';
 
 const headings = { live: 'Live now', scheduled: 'Schedule', final: 'Latest results' };
 const group = (m: Scorecard) => [m.state, m.event ?? m.label].join(':');
+
+// Keep each day's finals together even when two tournaments finish at similar times.
+function groupedResults(matches: Scorecard[]) {
+  const groups = new Map<string,Scorecard[]>();
+  for (const m of matches) {
+    if (m.state !== 'final') continue;
+    const key = (m.start ? new Date(m.start).toDateString() : '') + ':' + group(m);
+    const block = groups.get(key);
+    if (block) block.push(m);
+    else groups.set(key,[m]);
+  }
+  return [...matches.filter(m => m.state !== 'final'), ...Array.from(groups.values()).flat()];
+}
 
 export function MatchList({ matches, filter, header, onReset, selectedDay, liveOnly = false }: {
   matches: Scorecard[]; filter: string; header?: React.ReactElement; onReset?: () => void; selectedDay?: string;
@@ -24,8 +38,9 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
     matches.find(m => m.state === 'scheduled' && m.start && m.start > updatedAt && !stale(m));
   const feature = filter === 'Profile' ? undefined : topMatch;
   const circuits = Array.from(new Set(matches.filter(m => m.state === 'scheduled').map(m => m.label)));
-  const rows = matches.filter(m => m !== feature);
+  const rows = groupedResults(matches.filter(m => m !== feature));
   const sharedFeed = filter === 'LPBA' || filter === 'Team League';
+  const breakBetweenEvents = sharedFeed && !selectedDay && !liveOnly && matches.every(m => m.state === 'final');
   const feed = sharedFeed ? 'PBA' : filter;
   const issues = errors.filter(name => (!liveOnly || name.endsWith('scores')) &&
     (filter === 'All' || filter === 'Following' || filter === 'Profile' || name.startsWith(feed)))
@@ -36,11 +51,11 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
     ? 'Scores and fixtures for the players you follow will appear here.'
     : liveOnly ? 'Live tables will appear here as soon as play begins.'
       : 'The tour has no fixtures for this selection.';
-  const calendarLinks = filter === 'Team League' ? [['Team fixtures', '/teams/matches'], ['Standings', '/teams']]
-    : filter === 'LPBA' ? [['LPBA calendar', '/schedule?league=LPBA1']]
-    : filter === 'PBA' ? [['PBA calendar', '/schedule?league=PBA1']]
-    : filter === 'UMB' ? [['UMB calendar', '/umb/schedule']]
-    : [['PBA calendar', '/schedule'], ['UMB calendar', '/umb/schedule']];
+  const calendarLinks = filter === 'Team League' ? [['Team fixtures', 'teams?view=fixtures'], ['Standings', 'teams']]
+    : filter === 'LPBA' ? [['LPBA calendar', 'calendar?league=LPBA1'], ['Latest results', 'schedule?league=LPBA1&day=latest']]
+    : filter === 'PBA' ? [['PBA calendar', 'calendar?league=PBA1'], ['Latest results', 'schedule?league=PBA1&day=latest']]
+    : filter === 'UMB' ? [['UMB calendar', 'calendar?league=UMB'], ['World rankings', 'rankings?league=UMB']]
+    : [['Daily schedule', 'schedule'], ['Tournaments', 'calendar']];
 
   return (
     <FlatList
@@ -53,7 +68,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
       showsVerticalScrollIndicator={false}
       contentContainerStyle={common.content}
       ListHeaderComponent={
-        <View style={styles.intro}>
+        <View style={(header || !!issues.length || feature || !rows.length) ? styles.intro : undefined}>
           {header}
           {!!issues.length && <Pressable accessibilityRole="button" onPress={refresh} style={styles.error}>
             <Icon name="wifi-off" color={ui.yellow} size={18} />
@@ -64,7 +79,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
         </View>
       }
       ListEmptyComponent={filter !== 'Profile' && !loading && !feature && !issues.length
-        ? sharedFeed && !selectedDay && !liveOnly ? <TourCalendar now={updatedAt} tour={filter} />
+        ? breakBetweenEvents ? <TourCalendar now={updatedAt} tour={filter} />
           : <Notice title={empty} text={explanation} action={onReset ? 'See all matches' : undefined} onPress={onReset}
               icon={liveOnly ? 'access-point' : 'calendar-blank-outline'} /> : undefined}
       renderItem={({ item, index }) => {
@@ -86,7 +101,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
             </View>}
             {first && item.event && (
               <Pressable accessibilityRole="button" accessibilityState={{ expanded: !collapsed }}
-                style={[styles.event, collapsed ? styles.collapsed : null]}
+                style={[styles.event, !section && styles.spacing, collapsed ? styles.collapsed : null]}
                 onPress={() => setClosed(prev => prev.includes(key) ? prev.filter(k => k !== key) : [...prev, key])}>
                 <Icon name="trophy-outline" color={ui.yellow} size={17} />
                 <Text style={styles.eventText}>{item.event}</Text>
@@ -101,13 +116,17 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
         );
       }}
       ListFooterComponent={filter === 'Profile' ? undefined :
-        <View style={styles.links}>
-          {calendarLinks.map(([title, path]) => (
-            <Pressable key={path} accessibilityRole="link" style={styles.link} onPress={() => openHub(path)}>
-              <Text style={styles.linkText}>{title}</Text>
-              <Icon name="arrow-top-right" size={16} color={ui.sub} />
-            </Pressable>
-          ))}
+        <View>
+          {breakBetweenEvents && !!matches.length && !loading && !issues.length &&
+            <View style={styles.spacing}><TourCalendar now={updatedAt} tour={filter} /></View>}
+          <View style={styles.links}>
+            {calendarLinks.map(([title, path]) => (
+              <Pressable key={path} accessibilityRole="button" style={styles.link} onPress={() => openPage(path)}>
+                <Text style={styles.linkText}>{title}</Text>
+                <Icon name="chevron-right" size={16} color={ui.sub} />
+              </Pressable>
+            ))}
+          </View>
         </View>
       }
     />
@@ -116,6 +135,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
 
 const styles = StyleSheet.create({
   intro: { paddingTop: 16, gap: 12 },
+  spacing: { marginTop:12 },
   section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 11 },
   event: { minHeight: 48, paddingHorizontal: 13, flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: '#22282B', borderTopLeftRadius: 16, borderTopRightRadius: 16 },

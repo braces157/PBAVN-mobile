@@ -46,12 +46,14 @@ export type Scorecard = {
   series?: 'Sets' | 'Games';
   sides: Side[];
   event?: string;
+  watch?: string;
   sets?: number[][];
 };
 
 const pbaMatch = z.object({
   key: z.string(),
   pstCode: z.string(),
+  watchUrl: z.string().nullish(),
   circuit: z.string().nullish(),
   activeSide: z.number().nullish(),
   latestSet: z.object({ setNo: z.number() }),
@@ -83,6 +85,7 @@ export const pba = z.object({ reachable: online, matches: z.array(pbaMatch) })
       label: tour,
       detail: set > 0 ? `${team ? 'Game' : 'Set'} ${set}` : '',
       path: match.pstCode ? `/matches/${encodeURIComponent(match.pstCode)}?live=1` : '/live',
+      watch: match.watchUrl?.startsWith('https://') ? match.watchUrl : undefined,
       paused: false,
       series: team ? 'Games' : 'Sets',
       sets: match.completedSets,
@@ -164,6 +167,7 @@ export const upcoming = z.object({
     clock: z.string(),
     round: z.string(),
     href: z.string(),
+    eventTitle: z.string().nullish(),
     circuit: z.string().nullish(),
     league: z.string().nullish(),
     sides: z.array(z.object(identity)).length(2),
@@ -179,6 +183,7 @@ export const upcoming = z.object({
     detail: match.round === tour ? '' : match.round,
     paused: false,
     path: match.href,
+    event: match.eventTitle || undefined,
     sides: match.sides.map(side => ({
       id: !team && side.memCode ? 'pba:' + side.memCode : '',
       name: side.name, nation: side.nation, points: null,
@@ -242,19 +247,25 @@ export function mergeMatches(live: Scorecard[], fixtures: Scorecard[]) {
   const ids = new Set(live.map(m => m.id));
   const players = (match: Scorecard) => match.sides.map(s => s.id).sort().join('|');
   const active = new Set(live.filter(m => m.sides.every(p => p.id)).map(players));
-  const pending = fixtures.filter(m => !ids.has(m.id)
-    && !(m.state === 'scheduled' && m.tour !== 'UMB' && active.has(players(m))));
+  const finalPaths = new Set(fixtures.filter(m => m.state === 'final').map(m => m.path));
+  const livePaths = new Set(live.map(m => m.path.split('?')[0]).filter(path => /^\/matches\/\d+$/.test(path)));
+  const pending = fixtures.filter(m => {
+    if (ids.has(m.id) || livePaths.has(m.path.split('?')[0])) return false;
+    if (m.state === 'scheduled' && (finalPaths.has(m.path) || (m.tour !== 'UMB' && active.has(players(m))))) return false;
+    ids.add(m.id);
+    return true;
+  });
   const byTime = (a: Scorecard, b: Scorecard) => (a.start ?? Infinity) - (b.start ?? Infinity);
   return [...live, ...pending.filter(m => m.state === 'scheduled').sort(byTime),
     ...pending.filter(m => m.state === 'final').sort((a, b) => (b.start ?? 0) - (a.start ?? 0))];
 }
 
-export async function readFeed<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal) {
+export async function readFeed<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, timeoutMs = 18_000) {
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal.aborted) abort();
   signal.addEventListener('abort', abort);
-  const timeout = setTimeout(abort, 18_000);
+  const timeout = setTimeout(abort, timeoutMs);
   try {
     const response = await fetch(site + path, { signal: controller.signal });
     if (!response.ok) throw new Error(`Feed returned HTTP ${response.status}`);

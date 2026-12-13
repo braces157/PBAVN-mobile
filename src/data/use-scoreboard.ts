@@ -2,6 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { mergeMatches, pba, readFeed, umb, upcoming, worldSchedule, type Scorecard } from './scoreboard';
 import { enrichMatch } from './portraits';
+import { completedMatches, guide, guidePath, type Guide } from './guide';
+
+const toCards = (page: Guide) => completedMatches(page).map(enrichMatch);
+function useResults(target: string, interval: number) {
+  // Share the schedule cache. Historical requests never block a live score or fixture.
+  return useQuery({
+    queryKey:['guide',target],
+    queryFn:({signal}) => readFeed(guidePath(target),guide,signal,45_000),
+    select:toCards,staleTime:interval,refetchInterval:interval,refetchOnWindowFocus:true,
+  });
+}
 
 function useLive(path: string, schema: typeof pba | typeof umb) {
   return useQuery({
@@ -15,6 +26,8 @@ function useLive(path: string, schema: typeof pba | typeof umb) {
 export function useBoardFeeds() {
   const tour = useLive('/api/live', pba);
   const world = useLive('/api/umb/live?mode=poll', umb);
+  const today = useResults('schedule',120_000);
+  const previous = useResults('schedule?day=latest',900_000);
   const fixtures = useQuery({
     queryKey: ['/api/upcoming'],
     queryFn: async ({ signal }) => (await readFeed('/api/upcoming', upcoming, signal)).map(enrichMatch),
@@ -27,12 +40,13 @@ export function useBoardFeeds() {
   });
   const matches = useMemo(() => mergeMatches(
     [...tour.data ?? [], ...world.data ?? []],
-    [...fixtures.data ?? [], ...schedule.data ?? []],
-  ), [tour.data, world.data, fixtures.data, schedule.data]);
+    [...fixtures.data ?? [], ...today.data ?? [], ...previous.data ?? [], ...schedule.data ?? []],
+  ), [tour.data, world.data, fixtures.data, schedule.data,today.data,previous.data]);
 
   const [refreshing, setRefreshing] = useState(false);
-  const sources = [tour, world, fixtures, schedule];
-  const names = ['PBA scores', 'UMB scores', 'PBA schedule', 'UMB events'];
+  const primary = [tour, world, fixtures, schedule];
+  const sources = [...primary,today,previous];
+  const names = ['PBA scores', 'UMB scores', 'PBA schedule', 'UMB events','PBA results','PBA archives'];
 
   async function refresh() {
     setRefreshing(true);
@@ -46,11 +60,11 @@ export function useBoardFeeds() {
   return {
     matches, refreshing, refresh,
     updatedAt: Math.max(...sources.map(source => source.dataUpdatedAt)),
-    loading: sources.some(source => source.isPending),
+    loading: primary.some(source => source.isPending),
     errors: names.filter((_, i) => sources[i].isError),
     stale: (match: Scorecard) => match.state === 'live'
       ? (match.tour === 'UMB' ? world : tour).isError
-      : (match.tour === 'UMB' ? schedule : fixtures).isError,
+      : match.state === 'final' && match.tour !== 'UMB' ? false : (match.tour === 'UMB' ? schedule : fixtures).isError,
   };
 }
 

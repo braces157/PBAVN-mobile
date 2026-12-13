@@ -28,6 +28,10 @@ export default function Navigation() {
         title: 'Following',
         tabBarIcon: ({ focused }) => <Icon name={focused ? 'star' : 'star-outline'} color={focused ? ui.accent : ui.sub} size={25} />,
       }} />
+      <Tabs.Screen name="explore" options={{
+        title: 'Explore',
+        tabBarIcon: ({ focused }) => <Icon name={focused ? 'compass' : 'compass-outline'} color={focused ? ui.accent : ui.sub} size={25} />,
+      }} />
     </Tabs>
   );
 }

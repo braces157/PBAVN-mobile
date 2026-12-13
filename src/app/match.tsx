@@ -5,6 +5,8 @@ import { IconButton, Notice, PlayerRow, Screen, common, openHub, ui } from '../c
 import { matchDate, matchTime, ScorePanel } from '../components/matches';
 import { Reminder } from '../components/reminder';
 import { useScoreboard } from '../data/use-scoreboard';
+import { scorePath } from '../data/navigation';
+import { Shortcuts } from '../components/shortcuts';
 import type { Scorecard } from '../data/scoreboard';
 
 function back() {
@@ -88,6 +90,10 @@ export default function MatchScreen() {
   );
 
   const isStale = stale(match);
+  const path = scorePath(match);
+  const label = path.startsWith('event?') ? 'Tournament & draw' : path.startsWith('teams') ? 'Team fixtures'
+    : path.startsWith('schedule') || path.startsWith('calendar') ? 'Full schedule' : 'Full scorecard';
+  const [first, second] = match.sides.map(side => side.id.startsWith('pba:') ? side.id.slice(4) : '');
   const active = !match.paused && match.sides.find(side => side.active);
   const winner = match.sides.find(side => side.won);
   const summary = match.state === 'final' && winner ? winner.name + ' won'
@@ -109,6 +115,8 @@ export default function MatchScreen() {
               </View>}
         </View>
         <Reminder key={match.id} match={match} stale={isStale} />
+        <Shortcuts links={[[label, path], ['Head to head', first && second && 'compare?a=' + first + '&b=' + second],
+          ['Watch live', match.watch]]} />
         <Comparison match={match} />
         <View style={styles.block}>
           <Text style={common.section}>{match.tour === 'Team League' ? 'Teams' : 'Players'}</Text>
