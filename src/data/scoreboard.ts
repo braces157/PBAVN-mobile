@@ -260,7 +260,7 @@ export function mergeMatches(live: Scorecard[], fixtures: Scorecard[]) {
     ...pending.filter(m => m.state === 'final').sort((a, b) => (b.start ?? 0) - (a.start ?? 0))];
 }
 
-export async function readFeed<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, timeoutMs = 18_000) {
+export async function readFeed<T>(path: string, schema: z.ZodType<T>, signal: AbortSignal, timeoutMs = 18_000, save?: (path:string, raw:unknown) => void) {
   const controller = new AbortController();
   const abort = () => controller.abort();
   if (signal.aborted) abort();
@@ -269,7 +269,10 @@ export async function readFeed<T>(path: string, schema: z.ZodType<T>, signal: Ab
   try {
     const response = await fetch(site + path, { signal: controller.signal });
     if (!response.ok) throw new Error(`Feed returned HTTP ${response.status}`);
-    return schema.parse(await response.json());
+    const raw = await response.json();
+    const data = schema.parse(raw);
+    if (!controller.signal.aborted) save?.(path, raw);
+    return data;
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener('abort', abort);

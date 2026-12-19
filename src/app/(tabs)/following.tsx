@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Switch, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MatchList } from '../../components/match-list';
 import { PlayerStrip } from '../../components/player-strip';
 import { common, Filters, IconButton, Notice, PlayerRow, Screen, ui } from '../../components/ui';
 import { useFollowing } from '../../data/following';
+import { useMatchUpdates } from '../../data/match-updates';
 import { enrichPlayer } from '../../data/portraits';
 import { useScoreboard } from '../../data/use-scoreboard';
 
@@ -15,6 +16,7 @@ export default function Following() {
   const [filter, setFilter] = useState<typeof options[number]>('Matches');
   const [selected, setSelected] = useState('');
   const { players, ids, ready } = useFollowing();
+  const alerts = useMatchUpdates();
   const { matches } = useScoreboard();
   const current = ids.has(selected) ? selected : '';
   const saved = matches.filter(m => m.sides.some(p => current ? p.id === current : ids.has(p.id)));
@@ -26,6 +28,17 @@ export default function Following() {
         <Text style={[common.title, common.flex]}>Following</Text>
         {!!players.length && <IconButton icon="account-plus-outline" label="Find players" color={ui.accent} onPress={findPlayers} />}
       </View>
+      {Platform.OS !== 'web' && (!!players.length || alerts.enabled) && (
+        <View style={styles.alerts}>
+          <View style={common.flex}>
+            <Text style={common.section}>Daily match alert</Text>
+            <Text style={common.caption}>{alerts.failed ? 'Couldn’t sync alerts. Reopen the app to retry.'
+              : 'Once a day at the first scheduled start. Open the app to update fixtures.'}</Text>
+          </View>
+          <Switch accessibilityLabel="Daily match alert" disabled={alerts.busy} value={alerts.enabled}
+            trackColor={{true:ui.accent}} onValueChange={alerts.toggle} />
+        </View>
+      )}
       {!ready ? <ActivityIndicator color={ui.accent} /> : !players.length ? (
         <ScrollView contentContainerStyle={common.content}>
           <Notice title="Follow your first player" icon="star-outline" action="Find players" onPress={findPlayers}
@@ -51,5 +64,6 @@ export default function Following() {
 }
 
 const styles = StyleSheet.create({
+  alerts: { flexDirection:'row', alignItems:'center', gap:12, marginHorizontal:16, marginBottom:12 },
   suggested: { ...common.section, marginVertical: 10 },
 });

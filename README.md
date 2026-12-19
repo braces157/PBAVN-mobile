@@ -1,28 +1,36 @@
 ![PBA Hub for Android — live three-cushion scores, draws and player statistics for PBA, LPBA, Team League and UMB](docs/images/pba-hub.webp)
 
 <p align="center">
-  <a href="https://github.com/braces157/PBAVN-mobile/releases/download/v0.1.0/PBA-Hub-0.1.0-arm64.apk"><img src="docs/images/download-android.png" width="272" alt="Download the Android APK, 18.2 MB"></a>
+  <a href="https://github.com/braces157/PBAVN-mobile/releases/download/v0.2.0/PBA-Hub-0.2.0-arm64.apk"><img src="docs/images/download-android.svg" width="272" alt="Download the Android APK, 33.8 MiB"></a>
 </p>
 <p align="center">
   <strong>Android 7.0+ · ARM64</strong> ·
-  <a href="https://github.com/braces157/PBAVN-mobile/releases/tag/v0.1.0">v0.1.0&nbsp;preview</a> ·
+  <a href="https://github.com/braces157/PBAVN-mobile/releases/tag/v0.2.0">v0.2.0&nbsp;preview</a> · 33.8 MiB ·
   <a href="https://pba-hub-beige.vercel.app">Website</a>
 </p>
 
 <details>
 <summary><strong>Install on your phone or scan the QR code</strong></summary>
 
-On your Android phone, [download the signed APK](https://github.com/braces157/PBAVN-mobile/releases/download/v0.1.0/PBA-Hub-0.1.0-arm64.apk). If you’re reading on a computer, scan this code with your phone’s camera to download the same file.
+On your Android phone, [download the signed APK](https://github.com/braces157/PBAVN-mobile/releases/download/v0.2.0/PBA-Hub-0.2.0-arm64.apk). If you’re reading on a computer, scan this code with your phone’s camera to download the same file.
 
-<img src="docs/images/android-qr.png" width="228" alt="QR code for the PBA Hub 0.1.0 Android APK">
+<img src="docs/images/android-qr.png" width="228" alt="QR code for the PBA Hub 0.2.0 Android APK">
 
-1. Open **PBA-Hub-0.1.0-arm64.apk** from Downloads.
+1. Open **PBA-Hub-0.2.0-arm64.apk** from Downloads.
 2. If Android asks, allow installs from the browser or file manager you used. Tap **Install**. You can turn that permission off again afterward.
-3. Open **PBA Hub**. The app runs on its own and uses the internet for scores, schedules and photos.
+3. Open **PBA Hub** while online to load the latest fixtures. If you already have v0.1.0, install this update over it to keep your followed players.
 
-This preview requires a 64-bit ARM device. The [release notes](https://github.com/braces157/PBAVN-mobile/releases/tag/v0.1.0) include the SHA-256 checksum.
+This preview requires a 64-bit ARM device. The [release notes](https://github.com/braces157/PBAVN-mobile/releases/tag/v0.2.0) include the SHA-256 checksum.
 
 </details>
+
+## New in 0.2.0
+
+- **Daily match alert** — Star a player and enable **Following → Daily match alert**. Get at most one automatic alert per local day, at the first scheduled start among your favorites. Manual reminders take priority.
+- **Next match widget** — Long-press your Android home screen and choose **Widgets → PBA Hub · Next match**. The widget prioritizes followed players and shows the next available fixture when none of your favorites are scheduled. Tap it to open PBA Hub.
+- **Offline viewing** — Reopen recently loaded schedules, results, rankings, calendars, team pages, records and the player directory for up to seven days. Saved data is labeled. Live scores require internet.
+
+Open PBA Hub online to refresh the widget and scheduled alerts, especially after a time change. Alerts use published start times, so a delayed match may start after the alert.
 
 ## Follow a match
 
@@ -69,7 +77,7 @@ Pick a competition, open a result and tap **Full scorecard**. Choose a set, then
 <details>
 <summary><strong>Reminders, saved players and score updates</strong></summary>
 
-Match reminders are local notifications. The app asks for notification permission when you set your first reminder. It schedules the alert 15 minutes before the published start, or at kickoff if less than 15 minutes remain. Tap the reminder again to cancel. Delivery depends on Android settings. If the start time changes, cancel and set the reminder again.
+Both alert types use local notifications. The app asks for permission when you first enable alerts or set a reminder. For an individual match, it schedules the reminder 15 minutes before the published start, or at kickoff if less than 15 minutes remain. Tap the reminder again to cancel. Delivery depends on Android settings. If the start time changes, cancel and set the reminder again.
 
 Team League players keep their individual PBA or LPBA follow status. PBA and UMB profiles are separate. A match needs a published player ID to appear in Following.
 
@@ -91,6 +99,8 @@ npm start
 ```
 
 Open Expo Go for SDK 58 on an Android phone on the same network and scan the QR code in the terminal. With an Android emulator running, press `a` in the Expo terminal.
+
+The home screen widget requires a native Android build. Expo Go can preview the in-app screens.
 
 The app uses [PBA Hub](https://pba-hub-beige.vercel.app) by default. To use another deployment, set `EXPO_PUBLIC_API_URL` to an origin reachable from your phone in `.env.local` and restart Expo. Values prefixed with `EXPO_PUBLIC_` ship with the app.
 
@@ -117,7 +127,7 @@ npx expo-doctor
 npm run export:android
 ```
 
-The check script runs ESLint, TypeScript and offline tests. The UI suite exercises a production web export at phone sizes using simulated feeds. It needs Chrome, Edge or a Chromium binary specified by `CHROME_PATH`. It skips native notifications.
+The check script runs ESLint, TypeScript and offline tests. The UI suite exercises a production web export at phone sizes using simulated feeds. It needs Chrome, Edge or a Chromium binary specified by `CHROME_PATH`. It checks offline reload and recovery. Native notification delivery and widget placement require Android testing.
 
 The [website contract test](https://github.com/braces157/PBAVN/blob/main/scripts/test-mobile.mjs) checks published fixtures, profile links, player history, article images and competition filters. Run it in the website checkout with `PBA_TEST_ORIGIN` set to the deployment you want to verify.
 

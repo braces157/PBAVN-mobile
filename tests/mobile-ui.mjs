@@ -51,6 +51,7 @@ try {
   page.setDefaultTimeout(6500);
   const errors = [];
   page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
+  let offline = false;
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
     if (url.hostname === 'app.test') {
@@ -58,6 +59,7 @@ try {
       assert.ok(path.startsWith(root + sep));
       if (existsSync(path)) return route.fulfill({ path });
     }
+    if (offline) return route.abort();
     const json = feeds[url.pathname + url.search];
     if (json) return route.fulfill({ json, headers: { 'Access-Control-Allow-Origin': '*' } });
     return route.abort();
@@ -82,6 +84,15 @@ try {
   await text('UP NEXT').waitFor();
   await text('Latest results').waitFor();
   await shot('home');
+  offline = true;
+  await page.reload();
+  await text('Showing saved schedule data · Pull to refresh').waitFor();
+  await text('Torbjorn Blomdahl').waitFor();
+  await text('UP NEXT').waitFor({ state:'hidden' });
+  offline = false;
+  await page.reload();
+  await text('UP NEXT').waitFor();
+  await text('Showing saved schedule data · Pull to refresh').waitFor({ state:'hidden' });
   const tournament = page.getByRole('button', { name: /World Cup 3-Cushion/ }).and(page.locator(':not([inert] *)'));
   await tournament.click();
   await text('Torbjorn Blomdahl').waitFor({ state: 'hidden' });

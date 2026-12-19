@@ -29,7 +29,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
   matches: Scorecard[]; filter: string; header?: React.ReactElement; onReset?: () => void; selectedDay?: string;
   liveOnly?: boolean;
 }) {
-  const { errors, stale, loading, refresh, refreshing, updatedAt } = useScoreboard();
+  const { errors, saved, stale, loading, refresh, refreshing, updatedAt } = useScoreboard();
   const { ids } = useFollowing();
   const [closed, setClosed] = useState<string[]>([]);
   const followed = (m: Scorecard) => m.sides.some(p => ids.has(p.id));
@@ -70,6 +70,7 @@ export function MatchList({ matches, filter, header, onReset, selectedDay, liveO
       ListHeaderComponent={
         <View style={(header || !!issues.length || feature || !rows.length) ? styles.intro : undefined}>
           {header}
+          {saved && !liveOnly && <Text style={common.caption}>Showing saved schedule data · Pull to refresh</Text>}
           {!!issues.length && <Pressable accessibilityRole="button" onPress={refresh} style={styles.error}>
             <Icon name="wifi-off" color={ui.yellow} size={18} />
             <Text style={styles.warning}>Couldn’t update {issues.join(', ')}. Tap to retry.</Text>

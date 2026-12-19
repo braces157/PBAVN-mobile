@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/panel" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical" android:padding="13dp"
+    android:background="@drawable/pbavn_panel">
+  <TextView android:id="@+id/heading" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:text="PBA HUB   /   NEXT MATCH" android:textColor="#D1F85B" android:textStyle="bold" android:textSize="12sp" />
+  <TextView android:id="@+id/opponents" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginVertical="4dp" android:maxLines="2" android:ellipsize="end" android:text="Open PBA Hub"
+      android:textColor="#F6F8F9" android:textStyle="bold" android:textSize="17sp" />
+  <TextView android:id="@+id/kickoff" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:text="Tap to refresh the schedule" android:textColor="#A7AFB6" android:textSize="13sp" />
+</LinearLayout>

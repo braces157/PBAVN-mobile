@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="272" height="54" viewBox="0 0 272 54" role="img" aria-label="Download APK for ARM64">
+  <rect x=".5" y=".5" width="271" height="53" rx="14" fill="#d1f85b" stroke="#b2d446"/>
+  <path d="M31 18v13m-5-5 5 5 5-5m-13 5v4q0 2 2 2h12q2 0 2-2v-4" fill="none" stroke="#101916" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M185 16v22" stroke="#9bba40"/>
+  <g fill="#101916" font-family="Arial, sans-serif" font-weight="700">
+    <text x="54" y="33" font-size="16">Download APK</text>
+    <text x="200" y="32" font-size="14">ARM64</text>
+  </g>
+</svg>

@@ -1,32 +1,12 @@
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
-import {
-  AndroidImportance, cancelScheduledNotificationAsync, getAllScheduledNotificationsAsync,
-  getPermissionsAsync, requestPermissionsAsync, SchedulableTriggerInputTypes,
-  scheduleNotificationAsync, setNotificationChannelAsync, setNotificationHandler,
-} from 'expo-notifications';
+import { channelId, requestPermission, serialize, supersedeDaily } from '../data/alerts';
+import { cancelScheduledNotificationAsync, getAllScheduledNotificationsAsync,
+  SchedulableTriggerInputTypes, scheduleNotificationAsync } from 'expo-notifications';
 import { useEffect, useState } from 'react';
-import { Alert, AppState, Platform, Pressable, Text } from 'react-native';
+import { Alert, AppState, Pressable, Text } from 'react-native';
 import { reminderAt, type Scorecard } from '../data/scoreboard';
 import { matchTime } from './matches';
 import { common, ui } from './ui';
-
-const channelId = 'match-reminders';
-setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false,
-  }),
-});
-
-async function requestPermission() {
-  if (Platform.OS === 'android') {
-    await setNotificationChannelAsync(channelId, {
-      name: 'Match reminders', importance: AndroidImportance.DEFAULT,
-    });
-  }
-  const previous = await getPermissionsAsync();
-  if (previous.granted) return true;
-  return previous.canAskAgain && (await requestPermissionsAsync()).granted;
-}
 
 export function Reminder({ match, stale }: { match: Scorecard; stale: boolean }) {
   const id = 'pbavn:' + match.id;
@@ -68,7 +48,7 @@ export function Reminder({ match, stale }: { match: Scorecard; stale: boolean })
     setBusy(true);
     try {
       if (enabled) {
-        await cancelScheduledNotificationAsync(id);
+        await serialize(() => cancelScheduledNotificationAsync(id));
         setSaved(null);
         return;
       }
@@ -78,16 +58,19 @@ export function Reminder({ match, stale }: { match: Scorecard; stale: boolean })
       }
       const at = reminderAt(match, Date.now());
       if (!at) return;
-      await scheduleNotificationAsync({
-        identifier: id,
-        content: {
-          title: match.sides.map(p => p.name).join(' vs '),
-          body: [match.label, match.detail, 'Scheduled for ' + matchTime(match.start)].filter(Boolean).join(' · '),
-          data: { at, matchId: match.id },
-        },
-        trigger: { type: SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId },
+      await serialize(async () => {
+        await scheduleNotificationAsync({
+          identifier: id,
+          content: {
+            title: match.sides.map(p => p.name).join(' vs '),
+            body: [match.label, match.detail, 'Scheduled for ' + matchTime(match.start)].filter(Boolean).join(' · '),
+            data: { at, matchId: match.id, start: match.start },
+          },
+          trigger: { type: SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId },
+        });
+        setSaved(at);
+        if (match.start) await supersedeDaily(match.start);
       });
-      setSaved(at);
     } catch {
       Alert.alert('Couldn’t update reminder', 'Check notification settings and try again.');
     } finally {

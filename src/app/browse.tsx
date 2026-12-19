@@ -1,3 +1,4 @@
+import { restored } from '../data/snapshots';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState } from 'react';
@@ -126,9 +127,9 @@ function Browser({ initial }: { initial: string }) {
             keyExtractor={(_,i) => String(i)}
             ListHeaderComponent={
               <View style={styles.heading}>
-                {(data.partial || page.isError) && <Pressable onPress={refresh} accessibilityRole="button" style={styles.alert}>
+                {(data.partial || page.isError || page.dataUpdatedAt === restored) && <Pressable onPress={refresh} accessibilityRole="button" style={styles.alert}>
                   <Icon name="wifi-off" color={ui.yellow} size={18} />
-                  <Text style={[common.caption, common.flex, { color: ui.yellow }]}>Some data couldn’t be updated. Tap to retry.</Text>
+                  <Text style={[common.caption, common.flex, { color: ui.yellow }]}>{page.dataUpdatedAt === restored ? 'Saved copy · Tap to refresh' : 'Some data couldn’t be updated. Tap to retry.'}</Text>
                 </Pressable>}
                 {!!data.image && <Cover uri={data.image} />}
                 {caption !== data.title && topic !== 'compare' && !setPicker &&

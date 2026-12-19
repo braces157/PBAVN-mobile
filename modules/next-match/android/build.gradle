@@ -1,0 +1,9 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'com.braces157.nextmatch'
+version = '1.0.0'
+android {
+  namespace "com.braces157.nextmatch"
+}

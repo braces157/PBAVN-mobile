@@ -132,7 +132,7 @@ export const MatchRow = memo(function MatchRow({ match, stale, saved, first, las
       {!first && <View style={styles.rule} />}
       <View style={[styles.when, compact && { width: 54 }]}>
         <Text style={[styles.state, scheduled && styles.time, live && { color: ui.green }, stale && { color: ui.yellow }]}>
-          {stale ? 'Cached' : live ? (match.paused ? 'Break' : 'Live') : scheduled ? matchTime(match.start) : label || 'FT'}
+          {stale && !scheduled ? 'Cached' : live ? (match.paused ? 'Break' : 'Live') : scheduled ? matchTime(match.start) : label || 'FT'}
         </Text>
         <Text style={styles.day} numberOfLines={2}>{live ? match.detail : matchDate(match.start)}</Text>
       </View>

@@ -7,17 +7,23 @@ import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { BarlowSemiCondensed_700Bold } from '@expo-google-fonts/barlow-semi-condensed/700Bold';
 import Icon from '@expo/vector-icons/MaterialCommunityIcons';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { restoreSnapshots } from '../data/offline';
+import { useEffect, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { FollowingProvider } from '../data/following';
+import { MatchUpdates } from '../data/match-updates';
 import { Board, useBoardFeeds } from '../data/use-scoreboard';
 import { ui } from '../components/ui';
 
 const client = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: 'always' } },
+  defaultOptions: { queries: { gcTime: 3600_000, retry: 1, refetchOnWindowFocus: 'always' } },
 });
 
 export default function RootLayout() {
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    restoreSnapshots(client).catch(() => {}).finally(() => setRestored(true));
+  }, []);
   const [loaded, error] = useFonts({
     ...Icon.font,
     Inter: Inter_400Regular,
@@ -38,7 +44,7 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <ThemeProvider value={DarkTheme}>
         <FollowingProvider>
-          <Screens ready={loaded || !!error} />
+          {restored && <Screens ready={loaded || !!error} />}
         </FollowingProvider>
       </ThemeProvider>
     </QueryClientProvider>
@@ -50,7 +56,9 @@ function Screens({ ready }: { ready: boolean }) {
   if (!ready) return null;
   return (
     <Board.Provider value={feeds}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ui.bg } }} />
+      <MatchUpdates>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: ui.bg } }} />
+      </MatchUpdates>
     </Board.Provider>
   );
 }

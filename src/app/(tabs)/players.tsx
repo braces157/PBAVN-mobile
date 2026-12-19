@@ -8,6 +8,7 @@ import { CompetitionPicker } from '../../components/picker';
 import { competitions } from '../../data/scoreboard';
 import calendar from '../../data/competitions.json';
 import { searchPlayers, type DirectoryPlayer } from '../../data/players';
+import { restored } from '../../data/snapshots';
 import { useDirectory } from '../../data/use-directory';
 import { useScoreboard } from '../../data/use-scoreboard';
 
@@ -43,6 +44,7 @@ export default function Players() {
         keyboardDismissMode="on-drag" keyExtractor={item => item.id} contentContainerStyle={common.content}
         initialNumToRender={9} windowSize={3} showsVerticalScrollIndicator={false}
         ListHeaderComponent={<>
+          {players.dataUpdatedAt === restored && <Text style={common.caption}>Saved player directory</Text>}
           {!query && featured.length > 0 && (
             <View style={styles.intro}>
               <Text style={common.section}>In the draw</Text>
